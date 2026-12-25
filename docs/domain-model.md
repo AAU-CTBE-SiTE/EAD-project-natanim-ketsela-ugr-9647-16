@@ -51,22 +51,73 @@ The combination of `userId` and `roleId` must be unique.
 
 A user may have multiple roles.
 
+
 ### 2.4 InstructorProfile
 
-Stores instructor-specific information and application status.
+Represents a user's application to become an instructor.
 
-| Field | Type | Description |
+| Attribute | Type | Description |
 |---|---|---|
-| userId | UUID | Primary identifier and reference to User |
-| bio | String | Instructor biography |
-| approvalStatus | Enum | PENDING, APPROVED, REJECTED |
-| reviewedAt | Instant | Administrative review timestamp |
+| userId | UUID | Primary key; references User |
+| bio | TEXT | Applicant's professional introduction |
+| areasOfExpertise | TEXT | Subjects the applicant intends to teach |
+| approvalStatus | ApprovalStatus | Current application status |
+| submittedAt | TIMESTAMPTZ | Most recent submission date |
+| reviewedAt | TIMESTAMPTZ | Date of the latest administrative review |
+| reviewedBy | UUID | Administrator who reviewed the application |
+| rejectionReason | TEXT | Explanation provided when rejected |
 
-An instructor application initially has `PENDING` status.
+**ApprovalStatus enum:**
+- DRAFT
+- PENDING
+- APPROVED
+- REJECTED
 
-The INSTRUCTOR role is assigned only after administrative approval.
+### 2.5 InstructorDocument
 
----
+Stores metadata for an instructor applicant's supporting documents. Actual PDF files are stored in MinIO.
+
+| Attribute | Type | Description |
+|---|---|---|
+| id | UUID | Primary key |
+| instructorUserId | UUID | References InstructorProfile.userId |
+| documentType | DocumentType | Type of supporting document |
+| objectKey | VARCHAR(500) | Object identifier in MinIO |
+| originalFilename | VARCHAR(255) | Original uploaded filename |
+| contentType | VARCHAR(100) | Must be application/pdf |
+| fileSize | BIGINT | File size in bytes |
+| uploadedAt | TIMESTAMPTZ | Upload timestamp |
+
+**DocumentType enum:**
+- ACADEMIC_TRANSCRIPT
+- CV
+- LETTER_OF_INTEREST
+
+**Constraints:**
+- One current document per document type per applicant.
+- Each document must be a PDF.
+- Maximum file size: 10 MB per document.
+- Actual files are stored privately in MinIO; PostgreSQL stores only their metadata and object keys.
+
+
+### Instructor Application Rules
+
+1. A user can create an instructor application and save it as a draft.
+2. An application must include all three supporting documents before submission:
+   - Most recent academic transcript relevant to the intended teaching area.
+   - CV.
+   - Letter of Interest.
+3. Applicants can edit their profile and replace documents while the application is in DRAFT status.
+4. Once submitted, the application enters PENDING status and awaits administrator review.
+5. Administrators can approve or reject pending applications.
+6. Approval grants the user the INSTRUCTOR role.
+7. Rejection must include a reason explaining the decision.
+8. Rejected applicants can edit their application and resubmit it.
+9. Resubmission updates submittedAt and clears the previous review information.
+10. Approved applications cannot be resubmitted through this workflow.
+11. The application stores the latest submission and review information; historical application versions are not maintained.
+12. Instructor documents must remain private and accessible only through authorized application endpoints.
+
 
 ## 3. Course Service
 
@@ -300,6 +351,7 @@ AI conversations are stateless and are not persisted.
 - User and Role have a many-to-many relationship through UserRole.
 - User has an optional InstructorProfile.
 - A user can have multiple roles.
+- InstructorProfile has many InstructorDocument records (up to three).
 
 ### Course Service
 

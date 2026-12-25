@@ -1,0 +1,32 @@
+services:
+  auth-db:
+    image: postgres:17
+    container_name: eduflow-auth-db
+    environment:
+      POSTGRES_DB: auth_db
+      POSTGRES_USER: eduflow
+      POSTGRES_PASSWORD: ${AUTH_DB_PASSWORD}
+    ports:
+      - "5433:5432"
+    volumes:
+      - auth-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U eduflow -d auth_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  seaweedfs:
+    image: chrislusf/seaweedfs:latest
+    container_name: eduflow-seaweedfs
+    environment:
+      AWS_ACCESS_KEY_ID: eduflow-admin
+      AWS_SECRET_ACCESS_KEY: ${SEAWEEDFS_S3_SECRET}
+      S3_BUCKET: eduflow-instructor-documents
+    ports:
+      - "8333:8333"
+    volumes:
+      - seaweedfs-data:/data
+volumes:
+  auth-db-data:
+  seaweedfs-data:
